@@ -2,6 +2,10 @@ name = "mikan-telegram-proxy"
 main = "worker.js"
 compatibility_date = "2025-09-01"
 
+# The server reaches the worker here, not on *.workers.dev: the server's provider blocks workers.dev by SNI
+# (deploy/README.md). Must match TELEGRAM_API_ROOT in deploy/.env.
+routes = [{ pattern = "tg-proxy.reviewpravda.ru", custom_domain = true }]
+
 [vars]
 # Numeric bot IDs (the part of the token before ":") the proxy may forward, comma-separated.
 ALLOWED_BOT_IDS = "8960400388"

@@ -324,13 +324,16 @@ npm run eval:ai -- --json > eval.json                  # полный отчёт
 
 - Бот работает только при `BOT_ENABLED=true` в `.env` и включённом боте в настройках приложения.
   Если Telegram недоступен, API продолжает работать, а бот переподключается сам (см. логи `api`).
-- Провайдер сервера блокирует большую часть IP Cloudflare (TCP открывается, TLS виснет), поэтому адрес
-  Worker'а закреплён за рабочим IP: `TELEGRAM_PROXY_PIN=<адрес Worker'а>:<IP>` в `.env`. Если в логах снова
-  `Telegram API call … failed` подряд — найдите IP, который проходит, и поменяйте его там:
+- Провайдер сервера блокирует `*.workers.dev` по имени в TLS (SNI) — с 2026-12-14 на любом IP Cloudflare,
+  поэтому Worker отвечает на своём домене: `TELEGRAM_API_ROOT=https://tg-proxy.reviewpravda.ru`
+  (Custom Domain Worker'а в Cloudflare, зона `reviewpravda.ru`). `TELEGRAM_PROXY_PIN` больше не нужен
+  и закомментирован. Если в логах снова `Telegram API call … failed` подряд, проверьте с сервера:
   ```bash
-  ssh mikan 'H=$(sed -n "s#^TELEGRAM_API_ROOT=https://##p" /opt/mikan/deploy/.env); for ip in 104.16.0.34 104.16.1.34 104.16.10.34 104.16.11.34; do echo -n "$ip "; curl -s -o /dev/null -w "%{http_code}\n" -m 5 --resolve $H:443:$ip https://$H/; done'
+  ssh mikan 'curl -s -o /dev/null -w "%{http_code} %{remote_ip}\n" -m 8 https://tg-proxy.reviewpravda.ru/'
   ```
-  `404` — IP рабочий, `000` — заблокирован. После правки: `docker compose up -d api`.
+  `404` — Worker доступен, `000` — заблокирован. Тогда привяжите к Worker'у поддомен другой зоны
+  (Cloudflare → Workers → mikan-telegram-proxy → Settings → Domains & Routes), поменяйте `TELEGRAM_API_ROOT`
+  в `.env` и выполните `docker compose up -d api`.
 - ИИ: при пустом `AI_API_KEY`, выключенном ИИ в настройках или исчерпанном лимите (`AI_DAILY_LIMIT`,
   `AI_CHAT_HOURLY_LIMIT`) бот вежливо отвечает, что администратор скоро ответит, и помечает чат.
 - Часы сервера могут быть в другом поясе — это не важно: контейнер работает в UTC, а «сегодня»,
